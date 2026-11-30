@@ -55,6 +55,8 @@
     .overlay-button { width:12.5rem; height:4rem; border:0; background:#FFFFFF !important; color:#111318 !important; font-size:1.375rem; font-weight:900; }
     #againBtn, #homeBtn { height:3.5rem; font-size:1.125rem; }
     #quitBtn { position:absolute; left:50%; top:50%; z-index:2; width:4rem; height:4rem; border:2px solid #8B95A1; border-radius:50%; background:#111318 !important; transform:translate(-50%,-50%); font-size:.9375rem; font-weight:800; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+    #quitHint { position:absolute; left:50%; top:calc(50% + 2.75rem); z-index:2; padding:.5rem .75rem; border:1px solid #8B95A1; background:#111318; color:#FFFFFF; font-size:.875rem; font-weight:800; white-space:nowrap; transform:translateX(-50%); pointer-events:none; }
+    #quitHint[hidden] { display:none; }
     #quitBtn.holding { background:#FFFFFF !important; color:#111318 !important; transition:background-color 1s linear, color 1s linear; }
     /* 토스 상단 바(--sat·--nav, 토스 안에서만 값이 있다) 아래에서 시작 */
     #home, #result { padding-top:calc(1.25rem + var(--sat,0px) + var(--nav,0px)); }
@@ -85,7 +87,7 @@
       <p class="share-msg" id="shareMsg"></p>
     </div>
   </main>
-  <section id="gameScreen" aria-label="대결 화면"><div id="zones"></div><div id="overlay"><div id="overlay-buttons"></div></div><button id="quitBtn" aria-label="꾹 눌러서 그만하기">그만</button></section>
+  <section id="gameScreen" aria-label="대결 화면"><div id="zones"></div><div id="overlay"><div id="overlay-buttons"></div></div><button id="quitBtn" aria-label="꾹 눌러서 그만하기">그만</button><div id="quitHint" hidden>1초 꾹 누르면 그만해요</div></section>
   <script>
     const PLAYER_COLORS = ["#4DA3FF","#FF6B5E","#FFC83D","#3DD68C"];
     const PLAYER_NAMES = ["파랑","빨강","노랑","초록"];
@@ -95,7 +97,7 @@
     function pickDelay(){ return Math.floor(Math.random() * 3001) + 2000; }
     var game = {state:"home", count:2, target:5, scores:[], out:[], waitFrom:0, delay:0, goAt:0, roundWinner:-1, reaction:0, champion:-1, sound:true};
     var roundEndedAt = 0;
-    var quitTimer = 0;
+    var quitTimer = 0, quitDownAt = 0, quitDownState = '', hintTimer = 0;
     var offBack = null;
     var audioContext = null;
     var home = document.getElementById('home'), resultScreen = document.getElementById('result'), gameScreen = document.getElementById('gameScreen'), zones = document.getElementById('zones'), overlayButtons = document.getElementById('overlay-buttons');
@@ -154,14 +156,23 @@
     document.getElementById('soundBtn').addEventListener('pointerdown',function(e){ e.stopPropagation(); });
     document.getElementById('soundBtn').addEventListener('click',function(){ game.sound=!game.sound; this.textContent=game.sound?'소리 켬':'소리 끔'; });
     var quitBtn=document.getElementById('quitBtn');
+    var quitHint=document.getElementById('quitHint');
     quitBtn.addEventListener('pointerdown',function(e){
       e.preventDefault(); e.stopPropagation();
-      // 가운데로 빨리 친 손은 버튼 아래 칸의 탭으로 센다 — 그만은 1초 꾹 눌렀을 때만
-      var under=document.elementsFromPoint(e.clientX,e.clientY).find(function(el){ return el.classList && el.classList.contains('zone'); });
-      if(under) tap(Number(under.dataset.player));
-      this.classList.add('holding'); clearTimeout(quitTimer); quitTimer=setTimeout(showHome,1000);
+      // "지금!"에 가운데로 빨리 친 손은 버튼 아래 칸의 탭으로 센다. 준비 중에 이 버튼을 누른 건 그만하려는 것이라 부정출발로 치지 않는다
+      quitDownState=game.state;
+      if(game.state==='go'){ var under=document.elementsFromPoint(e.clientX,e.clientY).find(function(el){ return el.classList && el.classList.contains('zone'); }); if(under) tap(Number(under.dataset.player)); }
+      quitDownAt=nowMs(); this.classList.add('holding'); clearTimeout(quitTimer); quitTimer=setTimeout(showHome,1000);
     });
-    ['pointerup','pointercancel','pointerleave'].forEach(function(type){ quitBtn.addEventListener(type,function(){ clearTimeout(quitTimer); quitBtn.classList.remove('holding'); }); });
+    // 폰은 길게 누르면 시스템 동작(글자 선택·메뉴)이 터치를 가로채 0.5초쯤에 끊는다. 기본 동작을 막아야 1초를 끝까지 받는다
+    quitBtn.addEventListener('touchstart',function(e){ e.preventDefault(); },{passive:false});
+    quitBtn.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+    ['pointerup','pointercancel','pointerleave'].forEach(function(type){ quitBtn.addEventListener(type,function(){
+      var short=quitDownAt && nowMs()-quitDownAt<1000; clearTimeout(quitTimer); quitBtn.classList.remove('holding');
+      // 짧게 누르면 아무 일이 없어 고장 난 것처럼 보이므로 꾹 누르라고 알려 준다("지금!"에 친 손은 제외)
+      if(short && quitDownState!=='go' && game.state!=='home'){ quitHint.hidden=false; clearTimeout(hintTimer); hintTimer=setTimeout(function(){ quitHint.hidden=true; },1600); }
+      quitDownAt=0;
+    }); });
     quitBtn.addEventListener('click',function(e){ if(e.detail===0) showHome(); });
     document.getElementById('startBtn').addEventListener('click',function(){ startGame(game.count,game.target); });
     document.getElementById('resultHomeBtn').addEventListener('click',showHome);
