@@ -7,7 +7,7 @@
   <style>
     /* 화면 크기 기준: 1rem이 화면 폭과 높이 중 좁은 쪽에 맞춰 커지고 작아진다(375×812에서 16px).
        아래 크기는 모두 rem이라 폰·아이패드·컴퓨터에서 화면 전체가 같은 비율로 맞춰진다. 1~2px 테두리만 고정 */
-    html { font-size:clamp(11px, min(4.27vw, 2.3vh), 22px); font-size:clamp(11px, min(4.27vw, 2.3dvh), 22px); }
+    html { font-size:clamp(11px, min(4.27vw, 2.3vh), 22px); font-size:clamp(11px, min(4.27vw, 2.3svh), 22px); }
     * { box-sizing:border-box; }
     html, body { width:100%; height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#111318 !important; color:#FFFFFF !important; }
     body, button { font-family:system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important; }
@@ -19,6 +19,8 @@
     #result { display:none; }
     .ranking { margin:0 0 2rem; padding:0; list-style:none; }
     .ranking li { display:flex; justify-content:space-between; padding:.875rem 0; border-bottom:1px solid #2A2F37; font-size:1.25rem; font-weight:800; }
+    #resultHomeBtn { width:100%; height:3.5rem; margin-top:.5rem; border:2px solid #8B95A1; font-size:1.125rem; font-weight:800; }
+    .share-msg { min-height:1.25rem; margin:.75rem 0 0; color:#8B95A1; font-size:.875rem; line-height:1.5; }
     .home-inner { width:100%; max-width:30rem; margin:auto; }
     h1 { margin:0 0 1rem; color:#FFC83D; font-size:2.5rem; font-weight:900; line-height:1.2; }
     .intro { margin:0 0 2rem; font-size:1rem; line-height:1.6; }
@@ -27,7 +29,7 @@
     .choice { height:3.5rem; border:2px solid #8B95A1; font-size:1.125rem; font-weight:800; }
     .choice.selected { border-color:#FFC83D; background:#FFC83D !important; color:#111318 !important; }
     #soundBtn { width:100%; height:3rem; margin:0 0 .5rem; border:2px solid #8B95A1; font-size:1rem; font-weight:800; }
-    #startBtn, #resultHomeBtn { width:100%; height:4.5rem; border:0; background:#FFC83D !important; color:#111318 !important; font-size:1.5rem; font-weight:900; }
+    #startBtn, #resultShareBtn { width:100%; height:4.5rem; border:0; background:#FFC83D !important; color:#111318 !important; font-size:1.5rem; font-weight:900; }
     .rules { margin:1.75rem 0 0; color:#8B95A1; font-size:.875rem; line-height:1.8; }
     .rules p { margin:0; }
     #gameScreen { position:fixed; inset:0; display:none; width:100vw; height:100vh; overflow:hidden; background:#000; }
@@ -78,7 +80,9 @@
       <h1 id="resultTitle"></h1>
       <p class="intro" id="resultSub"></p>
       <ol class="ranking" id="ranking"></ol>
+      <button id="resultShareBtn">결과 공유</button>
       <button id="resultHomeBtn">처음으로</button>
+      <p class="share-msg" id="shareMsg"></p>
     </div>
   </main>
   <section id="gameScreen" aria-label="대결 화면"><div id="zones"></div><div id="overlay"><div id="overlay-buttons"></div></div><button id="quitBtn" aria-label="꾹 눌러서 그만하기">그만</button></section>
@@ -161,6 +165,20 @@
     quitBtn.addEventListener('click',function(e){ if(e.detail===0) showHome(); });
     document.getElementById('startBtn').addEventListener('click',function(){ startGame(game.count,game.target); });
     document.getElementById('resultHomeBtn').addEventListener('click',showHome);
+    // 공유 글: 가장 빠른 손 기록에 따라 도발 문구가 달라진다. 끝에 붙는 도전 링크는 window.ait.share가 붙인다
+    function shareText(){
+      var n=game.count, t=(game.best/1000).toFixed(3)+'초';
+      if(!game.best) return n+'명이 붙은 번개 손 대결, 다들 급해서 부정출발만 하다 끝났다ㅋㅋ "지금!" 뜰 때까지 참을 수 있는 사람만 와.';
+      if(game.best<=200) return '번개 손 대결 최고 반응 '+t+'. 보통 사람 반응이 0.25초쯤이라던데, 이거 이기면 진짜 인정한다.';
+      if(game.best<=300) return '번개 손 대결, '+n+'명이 붙어서 제일 빠른 손이 '+t+'. "지금!" 뜨면 누르기만 하면 되는데 생각보다 안 된다. 너는 이거 깰 수 있어?';
+      return '번개 손 대결 했는데 제일 빠른 게 '+t+'였다ㅋㅋ 너라면 더 빠를 것 같지? 폰 하나 들고 와, 바로 붙자.';
+    }
+    document.getElementById('resultShareBtn').addEventListener('click',function(){
+      var text=shareText(), msg=document.getElementById('shareMsg'); msg.textContent='';
+      var copyFallback=function(){ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ msg.textContent='공유 창을 못 열어서 글을 복사했어요. 친구에게 붙여 넣어 보내세요'; },function(){ msg.textContent='공유하지 못했어요'; }); else msg.textContent='공유하지 못했어요'; };
+      var p=window.ait&&window.ait.share?window.ait.share(text):null; if(!p){ copyFallback(); return; }
+      p.then(function(r){ if(r==='copied') msg.textContent='글을 복사했어요. 친구에게 붙여 넣어 보내세요'; },copyFallback);
+    });
     window.startGame=startGame; window.startRound=startRound; window.tap=tap; window.nextRound=nextRound;
     requestAnimationFrame(loop);
   </script>
@@ -195,6 +213,12 @@
       });
     },
     onBack: function () { return function () {}; },
+    // 브라우저 공유 시트가 있으면 열고, 없으면 글을 복사한다. 글 끝에 이 사이트 주소를 붙인다
+    share: function (text) {
+      var message = text + '\n\n도전해 보세요 👉 ' + location.origin + location.pathname;
+      if (navigator.share) return navigator.share({ text: message }).then(function () { return 'shared'; }, function (e) { if (e && e.name === 'AbortError') return 'cancel'; throw e; });
+      return navigator.clipboard.writeText(message).then(function () { return 'copied'; });
+    },
   };
   if ('serviceWorker' in navigator) addEventListener('load', function () { soft(navigator.serviceWorker.register('sw.js')); });
   dispatchEvent(new Event('ait-ready'));
