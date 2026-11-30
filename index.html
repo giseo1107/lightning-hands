@@ -69,7 +69,7 @@
     #home, #result { padding-top:calc(1.25rem + var(--sat,0px) + var(--nav,0px)); }
     #gameScreen { top:calc(var(--sat,0px) + var(--nav,0px)); height:auto; }
 </style>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111318"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111318"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="description" content="폰 하나를 가운데 두고 2~4명이 &quot;지금!&quot;에 맞춰 먼저 누르는 반응 속도 대결. 혼자서 내 반응 속도도 재 봐요."><meta property="og:type" content="website"><meta property="og:url" content="https://giseo1107.github.io/lightning-hands/"><meta property="og:title" content="번개 손 대결"><meta property="og:description" content="폰 하나를 가운데 두고 2~4명이 &quot;지금!&quot;에 맞춰 먼저 누르는 반응 속도 대결. 혼자서 내 반응 속도도 재 봐요."><meta property="og:image" content="https://giseo1107.github.io/lightning-hands/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"></head>
 <body>
   <main id="home">
     <div class="home-inner">
@@ -84,7 +84,7 @@
       <div class="rules"><p>1. "준비…"일 때 누르면 그 판에서 빠져요.</p><p>2. "지금!"이 뜨면 가장 먼저 누른 사람이 1점을 얻어요.</p><p>3. 정한 점수에 먼저 닿으면 우승이에요.</p><p>4. 그만하려면 가운데 버튼을 1초 동안 꾹 눌러요.</p><p>5. 혼자면 정한 횟수만큼 반응 속도를 재고 최고·평균 기록을 보여 줘요.</p></div>
     </div>
   </main>
-  <main id="result" aria-label="결과">
+  <section id="result" aria-label="결과">
     <div class="home-inner">
       <h1 id="resultTitle"></h1>
       <p class="intro" id="resultSub"></p>
@@ -94,7 +94,7 @@
       <button id="resultHomeBtn">처음으로</button>
       <p class="share-msg" id="shareMsg"></p>
     </div>
-  </main>
+  </section>
   <section id="gameScreen" aria-label="대결 화면"><div id="zones"></div><div id="overlay"><div id="overlay-buttons"></div></div><button id="quitBtn" aria-label="꾹 눌러서 그만하기">그만</button><div id="quitHint" hidden>1초 꾹 누르면 그만해요</div></section>
   <script>
     const PLAYER_COLORS = ["#4DA3FF","#FF6B5E","#FFC83D","#3DD68C"];
@@ -193,6 +193,9 @@
     }
     document.getElementById('countChoices').addEventListener('click',function(e){ if(e.target.dataset.count){ game.count=Number(e.target.dataset.count); document.querySelectorAll('#countChoices .choice').forEach(function(b){ b.classList.toggle('selected',b===e.target); }); var solo=game.count===1, tc=document.getElementById('targetChoices'); var was=tc.classList.contains('solo'); tc.classList.toggle('solo',solo); if(solo && !was) game.target=1; if(!solo && game.target===1) game.target=5; tc.querySelectorAll('.choice').forEach(function(b){ b.classList.toggle('selected',Number(b.dataset.target)===game.target); }); document.getElementById('targetLabel').textContent=solo?'몇 번 재기':'몇 점 내기'; document.querySelectorAll('#targetChoices .choice').forEach(function(b){ b.textContent=b.dataset.target+(solo?'번':'점'); }); } });
     document.getElementById('targetChoices').addEventListener('click',function(e){ if(e.target.dataset.target){ game.target=Number(e.target.dataset.target); document.querySelectorAll('#targetChoices .choice').forEach(function(b){ b.classList.toggle('selected',b===e.target); }); } });
+    // 화면 읽기 프로그램이 어떤 칸이 골라졌는지 알 수 있게 .selected를 aria-pressed로도 알린다
+    function syncPressed(){ document.querySelectorAll('.choice').forEach(function(b){ b.setAttribute('aria-pressed',b.classList.contains('selected')); }); }
+    document.getElementById('countChoices').addEventListener('click',syncPressed); document.getElementById('targetChoices').addEventListener('click',syncPressed); syncPressed();
     document.getElementById('soundBtn').addEventListener('pointerdown',function(e){ e.stopPropagation(); });
     document.getElementById('soundBtn').addEventListener('click',function(){ game.sound=!game.sound; this.textContent=game.sound?'소리 켜짐':'소리 꺼짐'; });
     var quitBtn=document.getElementById('quitBtn');
@@ -227,14 +230,14 @@
     function shareText(){
       var n=game.count, t=(game.best/1000).toFixed(3)+'초';
       if(n===1){
-        if(!game.best) return '번개 손 대결로 반응 속도 재다가 부정출발만 '+game.times.length+'번 했어ㅋㅋ "지금!"까지 참을 수 있는지 너도 해 봐.';
+        if(!game.best){ var f=game.times.filter(function(x){ return !x; }).length, g=game.times.length-f; return '번개 손 대결로 반응 속도 재다가 '+(!g?'부정출발만 '+f+'번':!f?'0.1초 안에 찍기만 '+g+'번':'부정출발 '+f+'번에 찍기 '+g+'번만')+' 했어ㅋㅋ "지금!"까지 참을 수 있는지 너도 해 봐.'; }
         var a=sec(game.avg);
         if(game.times.length===1) return game.best<=250?'번개 손 대결로 반응 속도 재 봤더니 '+t+'. 보통 사람은 0.25초쯤이래. 이거 깨면 인정.':'번개 손 대결로 반응 속도 재 봤더니 '+t+' 나왔어. 너는 몇 초 나와? 한 판이면 5초야.';
         if(game.best<=200) return '번개 손 대결로 반응 속도 재 봤는데 최고 '+t+', 평균 '+a+'. 보통 사람은 0.25초쯤이래. 이거 깨면 인정.';
         if(game.best<=300) return '번개 손 대결로 반응 속도 재 봤는데 최고 '+t+'. 생각보다 안 빨라ㅋㅋ 너는 몇 초 나와?';
         return '번개 손 대결로 반응 속도 재 봤는데 최고 '+t+' 나왔어… 너는 나보단 빠르겠지? 재 보고 알려 줘.';
       }
-      if(!game.best) return n+'명이서 번개 손 대결 했는데 다들 급해서 부정출발만 하다 끝났어ㅋㅋ "지금!"까지 참을 자신 있으면 다음에 모일 때 붙자.';
+      if(!game.best) return n+'명이서 번개 손 대결 했는데 다들 급해서 부정출발이랑 찍기만 하다 끝났어ㅋㅋ "지금!"까지 참을 자신 있으면 다음에 모일 때 붙자.';
       if(game.best<=200) return '번개 손 대결 최고 기록 '+t+'. 보통 사람은 0.25초쯤이래. 다음에 모이면 폰 하나 가운데 놓고 붙자, 이거 깨면 인정.';
       if(game.best<=300) return n+'명이서 번개 손 대결 했는데 제일 빠른 손이 '+t+'. "지금!" 뜨면 누르기만 하면 되는데 생각보다 안 돼. 다음엔 너도 껴.';
       return '번개 손 대결 했는데 제일 빠른 게 '+t+'였어ㅋㅋ 너 오면 판이 뒤집힐 듯. 다음에 만나면 폰 하나로 바로 붙자.';
