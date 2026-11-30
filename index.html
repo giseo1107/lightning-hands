@@ -15,7 +15,10 @@
     button:focus-visible { outline:.1875rem solid #FFFFFF; outline-offset:2px; }
     p, .sub { word-break:keep-all; overflow-wrap:anywhere; }
     /* 높이를 화면에 고정하고 안에서 스크롤 — 가운데 정렬은 margin:auto라 넘쳐도 위가 잘리지 않는다 */
-    #home { display:flex; width:100%; height:100%; padding:1.25rem; overflow:auto; }
+    #home, #result { display:flex; width:100%; height:100%; padding:1.25rem; overflow:auto; }
+    #result { display:none; }
+    .ranking { margin:0 0 2rem; padding:0; list-style:none; }
+    .ranking li { display:flex; justify-content:space-between; padding:.875rem 0; border-bottom:1px solid #2A2F37; font-size:1.25rem; font-weight:800; }
     .home-inner { width:100%; max-width:30rem; margin:auto; }
     h1 { margin:0 0 1rem; color:#FFC83D; font-size:2.5rem; font-weight:900; line-height:1.2; }
     .intro { margin:0 0 2rem; font-size:1rem; line-height:1.6; }
@@ -24,7 +27,7 @@
     .choice { height:3.5rem; border:2px solid #8B95A1; font-size:1.125rem; font-weight:800; }
     .choice.selected { border-color:#FFC83D; background:#FFC83D !important; color:#111318 !important; }
     #soundBtn { width:100%; height:3rem; margin:0 0 .5rem; border:2px solid #8B95A1; font-size:1rem; font-weight:800; }
-    #startBtn { width:100%; height:4.5rem; border:0; background:#FFC83D !important; color:#111318 !important; font-size:1.5rem; font-weight:900; }
+    #startBtn, #resultHomeBtn { width:100%; height:4.5rem; border:0; background:#FFC83D !important; color:#111318 !important; font-size:1.5rem; font-weight:900; }
     .rules { margin:1.75rem 0 0; color:#8B95A1; font-size:.875rem; line-height:1.8; }
     .rules p { margin:0; }
     #gameScreen { position:fixed; inset:0; display:none; width:100vw; height:100vh; overflow:hidden; background:#000; }
@@ -52,7 +55,7 @@
     #quitBtn { position:absolute; left:50%; top:50%; z-index:2; width:4rem; height:4rem; border:2px solid #8B95A1; border-radius:50%; background:#111318 !important; transform:translate(-50%,-50%); font-size:.9375rem; font-weight:800; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
     #quitBtn.holding { background:#FFFFFF !important; color:#111318 !important; transition:background-color 1s linear, color 1s linear; }
     /* 토스 상단 바(--sat·--nav, 토스 안에서만 값이 있다) 아래에서 시작 */
-    #home { padding-top:calc(1.25rem + var(--sat,0px) + var(--nav,0px)); }
+    #home, #result { padding-top:calc(1.25rem + var(--sat,0px) + var(--nav,0px)); }
     #gameScreen { top:calc(var(--sat,0px) + var(--nav,0px)); height:auto; }
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111318"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
@@ -70,6 +73,14 @@
       <div class="rules"><p>1. "준비…"일 때 누르면 그 판에서 빠집니다.</p><p>2. "지금!"이 뜨면 가장 먼저 누른 사람이 1점.</p><p>3. 정한 점수에 먼저 닿으면 우승입니다.</p><p>4. 그만하려면 가운데 버튼을 1초 동안 꾹 누르세요.</p></div>
     </div>
   </main>
+  <main id="result" aria-label="결과">
+    <div class="home-inner">
+      <h1 id="resultTitle"></h1>
+      <p class="intro" id="resultSub"></p>
+      <ol class="ranking" id="ranking"></ol>
+      <button id="resultHomeBtn">처음으로</button>
+    </div>
+  </main>
   <section id="gameScreen" aria-label="대결 화면"><div id="zones"></div><div id="overlay"><div id="overlay-buttons"></div></div><button id="quitBtn" aria-label="꾹 눌러서 그만하기">그만</button></section>
   <script>
     const PLAYER_COLORS = ["#4DA3FF","#FF6B5E","#FFC83D","#3DD68C"];
@@ -83,13 +94,21 @@
     var quitTimer = 0;
     var offBack = null;
     var audioContext = null;
-    var home = document.getElementById('home'), gameScreen = document.getElementById('gameScreen'), zones = document.getElementById('zones'), overlayButtons = document.getElementById('overlay-buttons');
+    var home = document.getElementById('home'), resultScreen = document.getElementById('result'), gameScreen = document.getElementById('gameScreen'), zones = document.getElementById('zones'), overlayButtons = document.getElementById('overlay-buttons');
     function playTone(frequency, type, duration, delay){
       if(!game.sound) return;
       try { var context=audioContext; if(!context) return; var oscillator=context.createOscillator(), gain=context.createGain(), start=context.currentTime+(delay||0); oscillator.type=type; oscillator.frequency.value=frequency; gain.gain.setValueAtTime(0.12,start); gain.gain.exponentialRampToValueAtTime(0.001,start+duration); oscillator.connect(gain); gain.connect(context.destination); oscillator.start(start); oscillator.stop(start+duration); } catch(error) {}
     }
     function ensureAudio(){ try { var AudioCtor=window.AudioContext||window.webkitAudioContext; if(AudioCtor){ audioContext=audioContext||new AudioCtor(); if(audioContext.state==='suspended') audioContext.resume(); } } catch(error) {} }
-    function showHome(){ game.state='home'; clearTimeout(quitTimer); document.getElementById('quitBtn').classList.remove('holding'); home.style.display='flex'; gameScreen.style.display='none'; offBack?.(); offBack=null; window.ait?.awake?.(false); }
+    function showHome(){ game.state='home'; clearTimeout(quitTimer); document.getElementById('quitBtn').classList.remove('holding'); home.style.display='flex'; resultScreen.style.display='none'; gameScreen.style.display='none'; offBack?.(); offBack=null; window.ait?.awake?.(false); }
+    // 우승 뒤 결과 화면: 모두가 바로 읽게 돌리지 않은 화면에 점수 순서대로 보여 준다
+    function showResult(){
+      var c=game.champion, order=game.scores.map(function(s,i){ return i; }).sort(function(a,b){ return game.scores[b]-game.scores[a] || a-b; });
+      game.state='result'; gameScreen.style.display='none'; resultScreen.style.display='flex';
+      var title=document.getElementById('resultTitle'); title.textContent=PLAYER_NAMES[c]+' 우승!'; title.style.color=PLAYER_COLORS[c];
+      document.getElementById('resultSub').textContent=game.target+'점 먼저 · '+(game.best ? '가장 빠른 손: '+PLAYER_NAMES[game.bestBy]+' '+(game.best/1000).toFixed(3)+'초' : '모든 판이 부정출발로 끝나 반응 시간 기록은 없어요');
+      document.getElementById('ranking').innerHTML=order.map(function(i){ return '<li><span style="color:'+PLAYER_COLORS[i]+'">'+PLAYER_NAMES[i]+(i===c?' · 우승':'')+'</span><span>'+game.scores[i]+'점</span></li>'; }).join('');
+    }
     function startGame(count, target){
       ensureAudio(); game.count=count; game.target=target; game.scores=Array(count).fill(0); game.best=0; game.bestBy=-1; game.champion=-1; game.roundWinner=-1; home.style.display='none'; gameScreen.style.display='block'; startRound(); render();
       window.ait?.awake?.(true); if(!offBack) offBack=window.ait?.onBack?.(showHome);
@@ -117,7 +136,8 @@
       }
       overlayButtons.innerHTML='';
       document.getElementById('quitBtn').style.display = game.state==='end' ? 'none' : '';
-      if(game.state==='end'){ var goHome=document.createElement('button'); goHome.id='homeBtn'; goHome.className='overlay-button'; goHome.textContent='처음으로'; goHome.addEventListener('pointerdown',function(e){ e.stopPropagation(); }); goHome.addEventListener('click',showHome); overlayButtons.append(goHome); }
+      // 마지막 판에 늦게 친 손이 가운데 버튼에 닿아 우승 화면을 건너뛰지 않게 0.6초는 무시한다
+      if(game.state==='end'){ var toResult=document.createElement('button'); toResult.id='resultBtn'; toResult.className='overlay-button'; toResult.textContent='결과 보러 가기'; toResult.addEventListener('pointerdown',function(e){ e.stopPropagation(); }); toResult.addEventListener('click',function(){ if(nowMs()-roundEndedAt>=600) showResult(); }); overlayButtons.append(toResult); }
     }
     function loop(){
       if(game.state==='wait' && nowMs()-game.waitFrom>=game.delay){ game.goAt=nowMs(); game.state='go'; playTone(1000,'square',0.15,0); if(game.sound) window.ait?.haptic?.('tap'); render(); }
@@ -140,6 +160,7 @@
     ['pointerup','pointercancel','pointerleave'].forEach(function(type){ quitBtn.addEventListener(type,function(){ clearTimeout(quitTimer); quitBtn.classList.remove('holding'); }); });
     quitBtn.addEventListener('click',function(e){ if(e.detail===0) showHome(); });
     document.getElementById('startBtn').addEventListener('click',function(){ startGame(game.count,game.target); });
+    document.getElementById('resultHomeBtn').addEventListener('click',showHome);
     window.startGame=startGame; window.startRound=startRound; window.tap=tap; window.nextRound=nextRound;
     requestAnimationFrame(loop);
   </script>
