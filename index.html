@@ -67,14 +67,14 @@
   <main id="home">
     <div class="home-inner">
       <h1>번개 손 대결</h1>
-      <p class="intro">폰을 가운데 놓고 둘러앉으세요. 화면이 "지금!"으로 바뀌면 자기 색 칸을 가장 먼저 누르는 사람이 이깁니다.</p>
+      <p class="intro">폰을 가운데 놓고 둘러앉아요. 화면이 "지금!"으로 바뀌면 자기 색 칸을 가장 먼저 누른 사람이 이겨요.</p>
       <span class="label">사람 수</span>
       <div class="choices" id="countChoices"><button class="choice selected" data-count="2">2명</button><button class="choice" data-count="3">3명</button><button class="choice" data-count="4">4명</button></div>
       <span class="label">몇 점 내기</span>
       <div class="choices" id="targetChoices"><button class="choice" data-target="3">3점</button><button class="choice selected" data-target="5">5점</button><button class="choice" data-target="7">7점</button></div>
-      <button id="soundBtn">소리 켬</button>
+      <button id="soundBtn">소리 켜짐</button>
       <button id="startBtn">시작</button>
-      <div class="rules"><p>1. "준비…"일 때 누르면 그 판에서 빠집니다.</p><p>2. "지금!"이 뜨면 가장 먼저 누른 사람이 1점.</p><p>3. 정한 점수에 먼저 닿으면 우승입니다.</p><p>4. 그만하려면 가운데 버튼을 1초 동안 꾹 누르세요.</p></div>
+      <div class="rules"><p>1. "준비…"일 때 누르면 그 판에서 빠져요.</p><p>2. "지금!"이 뜨면 가장 먼저 누른 사람이 1점을 얻어요.</p><p>3. 정한 점수에 먼저 닿으면 우승이에요.</p><p>4. 그만하려면 가운데 버튼을 1초 동안 꾹 눌러요.</p></div>
     </div>
   </main>
   <main id="result" aria-label="결과">
@@ -82,7 +82,7 @@
       <h1 id="resultTitle"></h1>
       <p class="intro" id="resultSub"></p>
       <ol class="ranking" id="ranking"></ol>
-      <button id="resultShareBtn">결과 공유</button>
+      <button id="resultShareBtn">결과 공유하기</button>
       <button id="resultHomeBtn">처음으로</button>
       <p class="share-msg" id="shareMsg"></p>
     </div>
@@ -112,16 +112,21 @@
       var c=game.champion, order=game.scores.map(function(s,i){ return i; }).sort(function(a,b){ return game.scores[b]-game.scores[a] || a-b; });
       game.state='result'; gameScreen.style.display='none'; resultScreen.style.display='flex';
       var title=document.getElementById('resultTitle'); title.textContent=PLAYER_NAMES[c]+' 우승!'; title.style.color=PLAYER_COLORS[c];
-      document.getElementById('resultSub').textContent=game.target+'점 먼저 · '+(game.best ? '가장 빠른 손: '+PLAYER_NAMES[game.bestBy]+' '+(game.best/1000).toFixed(3)+'초' : '모든 판이 부정출발로 끝나 반응 시간 기록은 없어요');
+      document.getElementById('resultSub').textContent=game.target+'점 먼저 · '+(game.best ? '가장 빠른 손: '+PLAYER_NAMES[game.bestBy]+' '+(game.best/1000).toFixed(3)+'초' : '부정출발과 찍기만 나와서 반응 시간 기록은 없어요');
       document.getElementById('ranking').innerHTML=order.map(function(i){ return '<li><span style="color:'+PLAYER_COLORS[i]+'">'+PLAYER_NAMES[i]+(i===c?' · 우승':'')+'</span><span>'+game.scores[i]+'점</span></li>'; }).join('');
     }
     function startGame(count, target){
-      ensureAudio(); game.count=count; game.target=target; game.scores=Array(count).fill(0); game.best=0; game.bestBy=-1; game.champion=-1; game.roundWinner=-1; home.style.display='none'; gameScreen.style.display='block'; startRound(); render();
+      ensureAudio(); game.count=count; game.target=target; game.scores=Array(count).fill(0); game.best=0; game.bestBy=-1; game.champion=-1; game.roundWinner=-1; home.style.display='none'; gameScreen.style.display='block'; startRound();
+      // 첫 판만: 시작을 누른 사람이 폰을 가운데 내려놓고 앉을 틈을 더 준다
+      game.delay+=2500; game.placing=true; render();
       window.ait?.awake?.(true); if(!offBack) offBack=window.ait?.onBack?.(showHome);
     }
-    function startRound(){ game.out=Array(game.count).fill(false); game.waitFrom=nowMs(); game.delay=pickDelay(); game.roundWinner=-1; game.reaction=0; game.state='wait'; roundEndedAt=0; }
-    function finishRound(winner, reaction){ game.scores[winner]+=1; game.roundWinner=winner; game.reaction=reaction; if(reaction>=1 && (!game.best || reaction<game.best)) { game.best=reaction; game.bestBy=winner; } game.state='roundEnd'; roundEndedAt=nowMs(); if(game.scores[winner]>=game.target){ game.champion=winner; game.state='end'; window.ait?.awake?.(false); if(game.best) window.ait?.score?.(game.best); } }
+    function startRound(){ game.out=Array(game.count).fill(false); game.waitFrom=nowMs(); game.delay=pickDelay(); game.roundWinner=-1; game.reaction=0; game.state='wait'; game.placing=false; roundEndedAt=0; }
+    // 0.1초보다 빠른 반응은 사람이 보고 누를 수 없어 찍은 것으로 본다: 판은 이기지만 가장 빠른 손·리더보드 기록에는 넣지 않는다
+    var MIN_REACTION=100;
+    function finishRound(winner, reaction){ game.scores[winner]+=1; game.roundWinner=winner; game.reaction=reaction; if(reaction>=MIN_REACTION && (!game.best || reaction<game.best)) { game.best=reaction; game.bestBy=winner; } game.state='roundEnd'; roundEndedAt=nowMs(); if(game.scores[winner]>=game.target){ game.champion=winner; game.state='end'; window.ait?.awake?.(false); if(game.best) window.ait?.score?.(game.best); } }
     function tap(i){
+      ensureAudio(); // 백그라운드에서 돌아오면 멈춘 소리를 다시 켠다(사용자 터치 안이라 허용된다)
       if(game.state==='wait' && !game.out[i]) { game.out[i]=true; playTone(200,'square',0.2,0); if(game.sound) window.ait?.haptic?.('error'); var remaining=[]; for(var j=0;j<game.count;j++) if(!game.out[j]) remaining.push(j); if(remaining.length===1) { finishRound(remaining[0],0); playTone(660,'sine',0.1,0); playTone(880,'sine',0.1,0.1); } render(); return; }
       if(game.state==='go' && !game.out[i]) { finishRound(i,Math.round(nowMs()-game.goAt)); playTone(660,'sine',0.1,0); playTone(880,'sine',0.1,0.1); render(); }
     }
@@ -133,9 +138,9 @@
         var zone=document.createElement('div'); zone.className='zone'; zone.style.setProperty('--player',PLAYER_COLORS[i]); zone.dataset.player=i;
         if((game.count===2 && i===0)||(game.count===3 && i===0)||(game.count===4 && i<2)) zone.classList.add('top');
         var status='준비…', sub='';
-        if(game.state==='wait'){ if(game.out[i]){ zone.classList.add('out'); status='빠짐'; sub='너무 빨랐어요'; } }
-        else if(game.state==='go'){ if(game.out[i]){ zone.classList.add('out'); status='빠짐'; sub='너무 빨랐어요'; } else { zone.classList.add('go'); status='지금!'; } }
-        else if(game.state==='roundEnd'){ if(i===game.roundWinner){ zone.classList.add('winner'); status='이겼다!'; sub=game.reaction>=1?(game.reaction/1000).toFixed(3)+'초':'혼자 남았어요'; } else if(game.out[i]){ zone.classList.add('out'); status='빠짐'; } else { zone.classList.add('loser'); status='아쉽다'; } }
+        if(game.state==='wait'){ if(game.out[i]){ zone.classList.add('out'); status='빠졌어요'; sub='너무 빨랐어요'; } else if(game.placing) sub='폰을 가운데 내려놓으세요'; }
+        else if(game.state==='go'){ if(game.out[i]){ zone.classList.add('out'); status='빠졌어요'; sub='너무 빨랐어요'; } else { zone.classList.add('go'); status='지금!'; } }
+        else if(game.state==='roundEnd'){ if(i===game.roundWinner){ zone.classList.add('winner'); status='이겼어요'; var t=(game.reaction/1000).toFixed(3)+'초'; sub=game.reaction>=MIN_REACTION?t:game.reaction>=1?t+' · 찍었죠?':game.count===2?'상대가 너무 빨랐어요':'다들 너무 빨랐어요'; } else if(game.out[i]){ zone.classList.add('out'); status='빠졌어요'; sub='너무 빨랐어요'; } else { zone.classList.add('loser'); status='아쉬워요'; } }
         else if(game.state==='end'){ if(i===game.champion){ zone.classList.add('champion'); status='우승!'; } else { zone.classList.add('loser'); status=''; } if(game.best) sub='가장 빠른 손: '+PLAYER_NAMES[game.bestBy]+' '+(game.best/1000).toFixed(3)+'초'; }
         zone.innerHTML='<div class="zone-content"><div class="name-score">'+PLAYER_NAMES[i]+' · '+game.scores[i]+'점</div><div class="status">'+status+'</div><div class="sub">'+sub+'</div></div>';
         zone.addEventListener('pointerdown',function(e){ e.preventDefault(); tap(Number(this.dataset.player)); }); zones.appendChild(zone);
@@ -154,14 +159,20 @@
     document.getElementById('countChoices').addEventListener('click',function(e){ if(e.target.dataset.count){ game.count=Number(e.target.dataset.count); document.querySelectorAll('#countChoices .choice').forEach(function(b){ b.classList.toggle('selected',b===e.target); }); } });
     document.getElementById('targetChoices').addEventListener('click',function(e){ if(e.target.dataset.target){ game.target=Number(e.target.dataset.target); document.querySelectorAll('#targetChoices .choice').forEach(function(b){ b.classList.toggle('selected',b===e.target); }); } });
     document.getElementById('soundBtn').addEventListener('pointerdown',function(e){ e.stopPropagation(); });
-    document.getElementById('soundBtn').addEventListener('click',function(){ game.sound=!game.sound; this.textContent=game.sound?'소리 켬':'소리 끔'; });
+    document.getElementById('soundBtn').addEventListener('click',function(){ game.sound=!game.sound; this.textContent=game.sound?'소리 켜짐':'소리 꺼짐'; });
     var quitBtn=document.getElementById('quitBtn');
     var quitHint=document.getElementById('quitHint');
     quitBtn.addEventListener('pointerdown',function(e){
       e.preventDefault(); e.stopPropagation();
-      // "지금!"에 가운데로 빨리 친 손은 버튼 아래 칸의 탭으로 센다. 준비 중에 이 버튼을 누른 건 그만하려는 것이라 부정출발로 치지 않는다
+      // "지금!"에 가운데로 빨리 친 손은 가장 가까운 칸(칸 사이 틈이면 그 옆 칸)의 탭으로 세고, 그대로 눌러도 그만하지 않는다.
+      // 준비 중에 이 버튼을 누른 건 그만하려는 것이라 부정출발로 치지 않는다
       quitDownState=game.state;
-      if(game.state==='go'){ var under=document.elementsFromPoint(e.clientX,e.clientY).find(function(el){ return el.classList && el.classList.contains('zone'); }); if(under) tap(Number(under.dataset.player)); }
+      if(game.state==='go'){
+        var near=null, nearD=Infinity;
+        zones.querySelectorAll('.zone').forEach(function(z){ var r=z.getBoundingClientRect(), dx=Math.max(r.left-e.clientX,0,e.clientX-r.right), dy=Math.max(r.top-e.clientY,0,e.clientY-r.bottom); if(dx*dx+dy*dy<nearD){ nearD=dx*dx+dy*dy; near=z; } });
+        if(near) tap(Number(near.dataset.player));
+        return;
+      }
       quitDownAt=nowMs(); this.classList.add('holding'); clearTimeout(quitTimer); quitTimer=setTimeout(showHome,1000);
     });
     // 폰은 길게 누르면 시스템 동작(글자 선택·메뉴)이 터치를 가로채 0.5초쯤에 끊는다. 기본 동작을 막아야 1초를 끝까지 받는다
@@ -176,19 +187,19 @@
     quitBtn.addEventListener('click',function(e){ if(e.detail===0) showHome(); });
     document.getElementById('startBtn').addEventListener('click',function(){ startGame(game.count,game.target); });
     document.getElementById('resultHomeBtn').addEventListener('click',showHome);
-    // 공유 글: 가장 빠른 손 기록에 따라 도발 문구가 달라진다. 끝에 붙는 도전 링크는 window.ait.share가 붙인다
+    // 공유 글: 받는 사람은 혼자서는 못 하므로 "모이면 붙자"로 부른다. 가장 빠른 손 기록에 따라 도발 문구가 달라지고, 끝에 붙는 링크는 window.ait.share가 붙인다
     function shareText(){
       var n=game.count, t=(game.best/1000).toFixed(3)+'초';
-      if(!game.best) return n+'명이 붙은 번개 손 대결, 다들 급해서 부정출발만 하다 끝났다ㅋㅋ "지금!" 뜰 때까지 참을 수 있는 사람만 와.';
-      if(game.best<=200) return '번개 손 대결 최고 반응 '+t+'. 보통 사람 반응이 0.25초쯤이라던데, 이거 이기면 진짜 인정한다.';
-      if(game.best<=300) return '번개 손 대결, '+n+'명이 붙어서 제일 빠른 손이 '+t+'. "지금!" 뜨면 누르기만 하면 되는데 생각보다 안 된다. 너는 이거 깰 수 있어?';
-      return '번개 손 대결 했는데 제일 빠른 게 '+t+'였다ㅋㅋ 너라면 더 빠를 것 같지? 폰 하나 들고 와, 바로 붙자.';
+      if(!game.best) return n+'명이서 번개 손 대결 했는데 다들 급해서 부정출발만 하다 끝났어ㅋㅋ "지금!"까지 참을 자신 있으면 다음에 모일 때 붙자.';
+      if(game.best<=200) return '번개 손 대결 최고 기록 '+t+'. 보통 사람은 0.25초쯤이래. 다음에 모이면 폰 하나 가운데 놓고 붙자, 이거 깨면 인정.';
+      if(game.best<=300) return n+'명이서 번개 손 대결 했는데 제일 빠른 손이 '+t+'. "지금!" 뜨면 누르기만 하면 되는데 생각보다 안 돼. 다음엔 너도 껴.';
+      return '번개 손 대결 했는데 제일 빠른 게 '+t+'였어ㅋㅋ 너 오면 판이 뒤집힐 듯. 다음에 만나면 폰 하나로 바로 붙자.';
     }
     document.getElementById('resultShareBtn').addEventListener('click',function(){
       var text=shareText(), msg=document.getElementById('shareMsg'); msg.textContent='';
-      var copyFallback=function(){ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ msg.textContent='공유 창을 못 열어서 글을 복사했어요. 친구에게 붙여 넣어 보내세요'; },function(){ msg.textContent='공유하지 못했어요'; }); else msg.textContent='공유하지 못했어요'; };
+      var copyFallback=function(){ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ msg.textContent='공유 창을 못 열어서 글을 복사했어요. 친구에게 붙여 넣어 보내면 돼요'; },function(){ msg.textContent='공유하지 못했어요'; }); else msg.textContent='공유하지 못했어요'; };
       var p=window.ait&&window.ait.share?window.ait.share(text):null; if(!p){ copyFallback(); return; }
-      p.then(function(r){ if(r==='copied') msg.textContent='글을 복사했어요. 친구에게 붙여 넣어 보내세요'; },copyFallback);
+      p.then(function(r){ if(r==='copied') msg.textContent='글을 복사했어요. 친구에게 붙여 넣어 보내면 돼요'; },copyFallback);
     });
     window.startGame=startGame; window.startRound=startRound; window.tap=tap; window.nextRound=nextRound;
     requestAnimationFrame(loop);
