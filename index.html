@@ -5,47 +5,54 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>번개 손 대결</title>
   <style>
+    /* 화면 크기 기준: 1rem이 화면 폭과 높이 중 좁은 쪽에 맞춰 커지고 작아진다(375×812에서 16px).
+       아래 크기는 모두 rem이라 폰·아이패드·컴퓨터에서 화면 전체가 같은 비율로 맞춰진다. 1~2px 테두리만 고정 */
+    html { font-size:clamp(11px, min(4.27vw, 2.3vh), 22px); font-size:clamp(11px, min(4.27vw, 2.3dvh), 22px); }
     * { box-sizing:border-box; }
     html, body { width:100%; height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#111318 !important; color:#FFFFFF !important; }
     body, button { font-family:system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important; }
     button { border-radius:0; cursor:pointer; background-color:transparent !important; color:#FFFFFF !important; }
-    button:focus-visible { outline:3px solid #FFFFFF; outline-offset:2px; }
-    #home { display:flex; width:100%; min-height:100%; align-items:center; justify-content:center; padding:20px; overflow:auto; }
-    .home-inner { width:100%; max-width:480px; }
-    h1 { margin:0 0 16px; color:#FFC83D; font-size:40px; font-weight:900; line-height:1.2; }
-    .intro { margin:0 0 32px; font-size:16px; line-height:1.6; }
-    .label { display:block; margin:0 0 10px; font-size:14px; font-weight:800; }
-    .choices { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:0 0 28px; }
-    .choice { height:56px; border:2px solid #8B95A1; font-size:18px; font-weight:800; }
+    button:focus-visible { outline:.1875rem solid #FFFFFF; outline-offset:2px; }
+    p, .sub { word-break:keep-all; overflow-wrap:anywhere; }
+    /* 높이를 화면에 고정하고 안에서 스크롤 — 가운데 정렬은 margin:auto라 넘쳐도 위가 잘리지 않는다 */
+    #home { display:flex; width:100%; height:100%; padding:1.25rem; overflow:auto; }
+    .home-inner { width:100%; max-width:30rem; margin:auto; }
+    h1 { margin:0 0 1rem; color:#FFC83D; font-size:2.5rem; font-weight:900; line-height:1.2; }
+    .intro { margin:0 0 2rem; font-size:1rem; line-height:1.6; }
+    .label { display:block; margin:0 0 .625rem; font-size:.875rem; font-weight:800; }
+    .choices { display:grid; grid-template-columns:repeat(3, 1fr); gap:.5rem; margin:0 0 1.75rem; }
+    .choice { height:3.5rem; border:2px solid #8B95A1; font-size:1.125rem; font-weight:800; }
     .choice.selected { border-color:#FFC83D; background:#FFC83D !important; color:#111318 !important; }
-    #soundBtn { width:100%; height:48px; margin:0 0 8px; border:2px solid #8B95A1; font-size:16px; font-weight:800; }
-    #startBtn { width:100%; height:72px; border:0; background:#FFC83D !important; color:#111318 !important; font-size:24px; font-weight:900; }
-    .rules { margin:28px 0 0; color:#8B95A1; font-size:14px; line-height:1.8; }
+    #soundBtn { width:100%; height:3rem; margin:0 0 .5rem; border:2px solid #8B95A1; font-size:1rem; font-weight:800; }
+    #startBtn { width:100%; height:4.5rem; border:0; background:#FFC83D !important; color:#111318 !important; font-size:1.5rem; font-weight:900; }
+    .rules { margin:1.75rem 0 0; color:#8B95A1; font-size:.875rem; line-height:1.8; }
     .rules p { margin:0; }
     #gameScreen { position:fixed; inset:0; display:none; width:100vw; height:100vh; overflow:hidden; background:#000; }
-    #zones { display:grid; width:100%; height:100%; gap:4px; background:#000; }
+    #zones { display:grid; width:100%; height:100%; gap:.25rem; background:#000; }
     #zones.count-2 { grid-template-columns:1fr; grid-template-rows:repeat(2, 1fr); }
     #zones.count-3 { grid-template-columns:repeat(2, 1fr); grid-template-rows:repeat(2, 1fr); }
     #zones.count-3 .zone:nth-child(1) { grid-column:1 / 3; }
     #zones.count-4 { grid-template-columns:repeat(2, 1fr); grid-template-rows:repeat(2, 1fr); }
-    .zone { display:flex; min-width:0; min-height:0; align-items:center; justify-content:center; border:4px solid var(--player); background:#111318; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-    .zone-content { padding:12px; text-align:center; }
+    .zone { display:flex; min-width:0; min-height:0; align-items:center; justify-content:center; border:.25rem solid var(--player); background:#111318; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+    .zone-content { padding:.75rem; text-align:center; }
     .zone.top .zone-content { transform:rotate(180deg); }
     .zone:not(.top) { padding-bottom:max(var(--sab, 0px), env(safe-area-inset-bottom)); }
-    .name-score { color:var(--player); font-size:18px; font-weight:800; line-height:1.35; }
-    .status { margin-top:10px; color:#FFFFFF; font-size:clamp(36px, 9vw, 72px); font-weight:900; line-height:1; }
-    .sub { min-height:22px; margin-top:10px; color:#FFFFFF; font-size:16px; font-weight:700; }
+    .name-score { color:var(--player); font-size:1.125rem; font-weight:800; line-height:1.35; }
+    /* 폰에서는 rem, 가로가 넓은 아이패드·컴퓨터에서는 짧은 변(vmin)을 따라 더 커진다 */
+    .status { margin-top:.625rem; color:#FFFFFF; font-size:clamp(2.25rem, 9vmin, 4.5rem); font-weight:900; line-height:1; }
+    .sub { min-height:1.375rem; margin-top:.625rem; color:#FFFFFF; font-size:1rem; font-weight:700; }
     .zone.out { background:#3A3F47; }
     .zone.go, .zone.winner, .zone.champion { background:var(--player); }
     .zone.go .name-score, .zone.go .status, .zone.go .sub, .zone.winner .name-score, .zone.winner .status, .zone.winner .sub, .zone.champion .name-score, .zone.champion .status, .zone.champion .sub { color:#111318; }
     .zone.loser .status, .zone.loser .sub { color:#8B95A1; }
     #overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; }
-    #overlay-buttons { display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:auto; }
-    .overlay-button { width:200px; height:64px; border:0; background:#FFFFFF !important; color:#111318 !important; font-size:22px; font-weight:900; }
-    #againBtn, #homeBtn { height:56px; font-size:18px; }
-    #quitBtn { position:absolute; left:50%; top:50%; z-index:2; width:64px; height:64px; border:2px solid #8B95A1; border-radius:50%; background:#111318 !important; transform:translate(-50%,-50%); font-size:15px; font-weight:800; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+    #overlay-buttons { display:flex; flex-direction:column; align-items:center; gap:.5rem; pointer-events:auto; }
+    .overlay-button { width:12.5rem; height:4rem; border:0; background:#FFFFFF !important; color:#111318 !important; font-size:1.375rem; font-weight:900; }
+    #againBtn, #homeBtn { height:3.5rem; font-size:1.125rem; }
+    #quitBtn { position:absolute; left:50%; top:50%; z-index:2; width:4rem; height:4rem; border:2px solid #8B95A1; border-radius:50%; background:#111318 !important; transform:translate(-50%,-50%); font-size:.9375rem; font-weight:800; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
     #quitBtn.holding { background:#FFFFFF !important; color:#111318 !important; transition:background-color 1s linear, color 1s linear; }
-      #home { padding-top:calc(20px + var(--sat,0px) + var(--nav,0px)); }
+    /* 토스 상단 바(--sat·--nav, 토스 안에서만 값이 있다) 아래에서 시작 */
+    #home { padding-top:calc(1.25rem + var(--sat,0px) + var(--nav,0px)); }
     #gameScreen { top:calc(var(--sat,0px) + var(--nav,0px)); height:auto; }
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111318"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
