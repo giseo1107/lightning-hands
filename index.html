@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>번개 손 대결</title>
+  <style>
+    * { box-sizing:border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#111318 !important; color:#FFFFFF !important; }
+    body, button { font-family:system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important; }
+    button { border-radius:0; cursor:pointer; background-color:transparent !important; color:#FFFFFF !important; }
+    button:focus-visible { outline:3px solid #FFFFFF; outline-offset:2px; }
+    #home { display:flex; width:100%; min-height:100%; align-items:center; justify-content:center; padding:20px; overflow:auto; }
+    .home-inner { width:100%; max-width:480px; }
+    h1 { margin:0 0 16px; color:#FFC83D; font-size:40px; font-weight:900; line-height:1.2; }
+    .intro { margin:0 0 32px; font-size:16px; line-height:1.6; }
+    .label { display:block; margin:0 0 10px; font-size:14px; font-weight:800; }
+    .choices { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:0 0 28px; }
+    .choice { height:56px; border:2px solid #8B95A1; font-size:18px; font-weight:800; }
+    .choice.selected { border-color:#FFC83D; background:#FFC83D !important; color:#111318 !important; }
+    #soundBtn { width:100%; height:48px; margin:0 0 8px; border:2px solid #8B95A1; font-size:16px; font-weight:800; }
+    #startBtn { width:100%; height:72px; border:0; background:#FFC83D !important; color:#111318 !important; font-size:24px; font-weight:900; }
+    .rules { margin:28px 0 0; color:#8B95A1; font-size:14px; line-height:1.8; }
+    .rules p { margin:0; }
+    #gameScreen { position:fixed; inset:0; display:none; width:100vw; height:100vh; overflow:hidden; background:#000; }
+    #zones { display:grid; width:100%; height:100%; gap:4px; background:#000; }
+    #zones.count-2 { grid-template-columns:1fr; grid-template-rows:repeat(2, 1fr); }
+    #zones.count-3 { grid-template-columns:repeat(2, 1fr); grid-template-rows:repeat(2, 1fr); }
+    #zones.count-3 .zone:nth-child(1) { grid-column:1 / 3; }
+    #zones.count-4 { grid-template-columns:repeat(2, 1fr); grid-template-rows:repeat(2, 1fr); }
+    .zone { display:flex; min-width:0; min-height:0; align-items:center; justify-content:center; border:4px solid var(--player); background:#111318; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+    .zone-content { padding:12px; text-align:center; }
+    .zone.top .zone-content { transform:rotate(180deg); }
+    .zone:not(.top) { padding-bottom:max(var(--sab, 0px), env(safe-area-inset-bottom)); }
+    .name-score { color:var(--player); font-size:18px; font-weight:800; line-height:1.35; }
+    .status { margin-top:10px; color:#FFFFFF; font-size:clamp(36px, 9vw, 72px); font-weight:900; line-height:1; }
+    .sub { min-height:22px; margin-top:10px; color:#FFFFFF; font-size:16px; font-weight:700; }
+    .zone.out { background:#3A3F47; }
+    .zone.go, .zone.winner, .zone.champion { background:var(--player); }
+    .zone.go .name-score, .zone.go .status, .zone.go .sub, .zone.winner .name-score, .zone.winner .status, .zone.winner .sub, .zone.champion .name-score, .zone.champion .status, .zone.champion .sub { color:#111318; }
+    .zone.loser .status, .zone.loser .sub { color:#8B95A1; }
+    #overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+    #overlay-buttons { display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:auto; }
+    .overlay-button { width:200px; height:64px; border:0; background:#FFFFFF !important; color:#111318 !important; font-size:22px; font-weight:900; }
+    #againBtn, #homeBtn { height:56px; font-size:18px; }
+    #quitBtn { position:absolute; right:0; top:50%; z-index:2; width:56px; height:44px; border:2px solid #8B95A1; transform:translateY(-50%); font-size:14px; font-weight:800; }
+  </style>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#111318"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
+<body>
+  <main id="home">
+    <div class="home-inner">
+      <h1>번개 손 대결</h1>
+      <p class="intro">폰을 가운데 놓고 둘러앉으세요. 화면이 "지금!"으로 바뀌면 자기 색 칸을 가장 먼저 누르는 사람이 이깁니다.</p>
+      <span class="label">사람 수</span>
+      <div class="choices" id="countChoices"><button class="choice selected" data-count="2">2명</button><button class="choice" data-count="3">3명</button><button class="choice" data-count="4">4명</button></div>
+      <span class="label">몇 점 내기</span>
+      <div class="choices" id="targetChoices"><button class="choice" data-target="3">3점</button><button class="choice selected" data-target="5">5점</button><button class="choice" data-target="7">7점</button></div>
+      <button id="soundBtn">소리 켬</button>
+      <button id="startBtn">시작</button>
+      <div class="rules"><p>1. "준비…"일 때 누르면 그 판에서 빠집니다.</p><p>2. "지금!"이 뜨면 가장 먼저 누른 사람이 1점.</p><p>3. 정한 점수에 먼저 닿으면 우승입니다.</p></div>
+    </div>
+  </main>
+  <section id="gameScreen" aria-label="대결 화면"><div id="zones"></div><div id="overlay"><div id="overlay-buttons"></div></div><button id="quitBtn">그만</button></section>
+  <script>
+    const PLAYER_COLORS = ["#4DA3FF","#FF6B5E","#FFC83D","#3DD68C"];
+    const PLAYER_NAMES = ["파랑","빨강","노랑","초록"];
+    var clockFn = function(){ return performance.now(); };
+    function nowMs(){ return clockFn(); }
+    window.setClock = function(fn){ clockFn = fn; };
+    function pickDelay(){ return Math.floor(Math.random() * 3001) + 2000; }
+    var game = {state:"home", count:2, target:5, scores:[], out:[], waitFrom:0, delay:0, goAt:0, roundWinner:-1, reaction:0, champion:-1, sound:true};
+    var roundEndedAt = 0;
+    var quitArmedAt = 0;
+    var offBack = null;
+    var audioContext = null;
+    var home = document.getElementById('home'), gameScreen = document.getElementById('gameScreen'), zones = document.getElementById('zones'), overlayButtons = document.getElementById('overlay-buttons');
+    function playTone(frequency, type, duration, delay){
+      if(!game.sound) return;
+      try { var context=audioContext; if(!context) return; var oscillator=context.createOscillator(), gain=context.createGain(), start=context.currentTime+(delay||0); oscillator.type=type; oscillator.frequency.value=frequency; gain.gain.setValueAtTime(0.12,start); gain.gain.exponentialRampToValueAtTime(0.001,start+duration); oscillator.connect(gain); gain.connect(context.destination); oscillator.start(start); oscillator.stop(start+duration); } catch(error) {}
+    }
+    function ensureAudio(){ try { var AudioCtor=window.AudioContext||window.webkitAudioContext; if(AudioCtor){ audioContext=audioContext||new AudioCtor(); if(audioContext.state==='suspended') audioContext.resume(); } } catch(error) {} }
+    function showHome(){ game.state='home'; quitArmedAt=0; document.getElementById('quitBtn').textContent='그만'; home.style.display='flex'; gameScreen.style.display='none'; offBack?.(); offBack=null; window.ait?.awake?.(false); }
+    function startGame(count, target){
+      ensureAudio(); game.count=count; game.target=target; game.scores=Array(count).fill(0); game.best=0; game.champion=-1; game.roundWinner=-1; quitArmedAt=0; document.getElementById('quitBtn').textContent='그만'; home.style.display='none'; gameScreen.style.display='block'; startRound(); render();
+      window.ait?.awake?.(true); if(!offBack) offBack=window.ait?.onBack?.(showHome);
+    }
+    function startRound(){ game.out=Array(game.count).fill(false); game.waitFrom=nowMs(); game.delay=pickDelay(); game.roundWinner=-1; game.reaction=0; game.state='wait'; roundEndedAt=0; }
+    function finishRound(winner, reaction){ game.scores[winner]+=1; game.roundWinner=winner; game.reaction=reaction; if(reaction>=1 && (!game.best || reaction<game.best)) game.best=reaction; game.state='roundEnd'; roundEndedAt=nowMs(); if(game.scores[winner]>=game.target){ game.champion=winner; game.state='end'; window.ait?.awake?.(false); if(game.best) window.ait?.score?.(game.best); } }
+    function tap(i){
+      if(game.state==='wait' && !game.out[i]) { game.out[i]=true; playTone(200,'square',0.2,0); if(game.sound) window.ait?.haptic?.('error'); var remaining=[]; for(var j=0;j<game.count;j++) if(!game.out[j]) remaining.push(j); if(remaining.length===1) { finishRound(remaining[0],0); playTone(660,'sine',0.1,0); playTone(880,'sine',0.1,0.1); } render(); return; }
+      if(game.state==='go' && !game.out[i]) { finishRound(i,Math.round(nowMs()-game.goAt)); playTone(660,'sine',0.1,0); playTone(880,'sine',0.1,0.1); render(); }
+    }
+    function nextRound(){ if(game.state==='roundEnd') { startRound(); render(); } }
+    function render(){
+      if(game.state==='home') return;
+      zones.className='count-'+game.count; zones.innerHTML='';
+      for(var i=0;i<game.count;i++){
+        var zone=document.createElement('div'); zone.className='zone'; zone.style.setProperty('--player',PLAYER_COLORS[i]); zone.dataset.player=i;
+        if((game.count===2 && i===0)||(game.count===3 && i===0)||(game.count===4 && i<2)) zone.classList.add('top');
+        var status='준비…', sub='';
+        if(game.state==='wait'){ if(game.out[i]){ zone.classList.add('out'); status='빠짐'; sub='너무 빨랐어요'; } }
+        else if(game.state==='go'){ if(game.out[i]){ zone.classList.add('out'); status='빠짐'; sub='너무 빨랐어요'; } else { zone.classList.add('go'); status='지금!'; } }
+        else if(game.state==='roundEnd'){ if(i===game.roundWinner){ zone.classList.add('winner'); status='이겼다!'; sub=game.reaction>=1?(game.reaction/1000).toFixed(3)+'초':'혼자 남았어요'; } else if(game.out[i]){ zone.classList.add('out'); status='빠짐'; } else { zone.classList.add('loser'); status='아쉽다'; } }
+        else if(game.state==='end'){ if(i===game.champion){ zone.classList.add('champion'); status='우승!'; } else { zone.classList.add('loser'); status=''; } }
+        zone.innerHTML='<div class="zone-content"><div class="name-score">'+PLAYER_NAMES[i]+' · '+game.scores[i]+'점</div><div class="status">'+status+'</div><div class="sub">'+sub+'</div></div>';
+        zone.addEventListener('pointerdown',function(e){ e.preventDefault(); tap(Number(this.dataset.player)); }); zones.appendChild(zone);
+      }
+      overlayButtons.innerHTML='';
+      if(game.state==='roundEnd' && nowMs()-roundEndedAt>=1200){ var next=document.createElement('button'); next.id='nextBtn'; next.className='overlay-button'; next.textContent='다음 판'; next.addEventListener('pointerdown',function(e){ e.stopPropagation(); }); next.addEventListener('click',nextRound); overlayButtons.appendChild(next); }
+      if(game.state==='end'){ var again=document.createElement('button'); again.id='againBtn'; again.className='overlay-button'; again.textContent='한 판 더'; again.addEventListener('pointerdown',function(e){ e.stopPropagation(); }); again.addEventListener('click',function(){ startGame(game.count,game.target); }); var goHome=document.createElement('button'); goHome.id='homeBtn'; goHome.className='overlay-button'; goHome.textContent='처음으로'; goHome.addEventListener('pointerdown',function(e){ e.stopPropagation(); }); goHome.addEventListener('click',showHome); overlayButtons.append(again,goHome); }
+    }
+    function loop(){
+      if(game.state==='wait' && nowMs()-game.waitFrom>=game.delay){ game.goAt=nowMs(); game.state='go'; playTone(1000,'square',0.15,0); if(game.sound) window.ait?.haptic?.('tap'); render(); }
+      if(game.state==='roundEnd' && nowMs()-roundEndedAt>=1200 && !document.getElementById('nextBtn')) render();
+      if(quitArmedAt && nowMs()-quitArmedAt>=3000){ quitArmedAt=0; document.getElementById('quitBtn').textContent='그만'; }
+      requestAnimationFrame(loop);
+    }
+    document.getElementById('countChoices').addEventListener('click',function(e){ if(e.target.dataset.count){ game.count=Number(e.target.dataset.count); document.querySelectorAll('#countChoices .choice').forEach(function(b){ b.classList.toggle('selected',b===e.target); }); } });
+    document.getElementById('targetChoices').addEventListener('click',function(e){ if(e.target.dataset.target){ game.target=Number(e.target.dataset.target); document.querySelectorAll('#targetChoices .choice').forEach(function(b){ b.classList.toggle('selected',b===e.target); }); } });
+    document.getElementById('soundBtn').addEventListener('pointerdown',function(e){ e.stopPropagation(); });
+    document.getElementById('soundBtn').addEventListener('click',function(){ game.sound=!game.sound; this.textContent=game.sound?'소리 켬':'소리 끔'; });
+    document.getElementById('quitBtn').addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); if(quitArmedAt && nowMs()-quitArmedAt<3000){ showHome(); } else { quitArmedAt=nowMs(); this.textContent='한 번 더'; } });
+    document.getElementById('startBtn').addEventListener('click',function(){ startGame(game.count,game.target); });
+    window.startGame=startGame; window.startRound=startRound; window.tap=tap; window.nextRound=nextRound;
+    requestAnimationFrame(loop);
+  </script>
+
+<script>// 웹(PWA·Microsoft Store)판에서 토스 SDK 창구(src/main.js의 window.ait)와 같은 모양을 브라우저 기능으로 만든다.
+(function () {
+  var wake = null;
+  var done = function () { return Promise.resolve(); };
+  var soft = function (p) { if (p && p.catch) p.catch(function () {}); };
+  window.ait = {
+    haptic: function () { try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} return done(); },
+    awake: function (on) {
+      try {
+        if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { wake = l; }, function () {});
+        else if (!on && wake) { soft(wake.release()); wake = null; }
+      } catch (e) {}
+      return done();
+    },
+    score: done,
+    saveImage: function (data, name) {
+      return new Promise(function (res, rej) {
+        try {
+          var bin = atob(data), bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+          var a = document.createElement('a');
+          a.href = url; a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          res();
+        } catch (e) { rej(e); }
+      });
+    },
+    onBack: function () { return function () {}; },
+  };
+  if ('serviceWorker' in navigator) addEventListener('load', function () { soft(navigator.serviceWorker.register('sw.js')); });
+  dispatchEvent(new Event('ait-ready'));
+})();
+</script></body>
+</html>
